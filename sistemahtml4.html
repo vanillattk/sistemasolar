@@ -1,0 +1,984 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>lkolaura</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: black;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+canvas {
+    width: min(96vw, 96vh, 1000px);
+    height: min(96vw, 96vh, 1000px);
+    background: black;
+    touch-action: none;
+    cursor: crosshair;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game" width="1000" height="1000"></canvas>
+
+<script>
+
+// configurações
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const CENTER = 500;
+const WIDTH = 1000;
+const HEIGHT = 1000;
+
+// dificuldade progressiva
+let meteorSpeedBonus = 0;
+
+const SPEED_INCREASE = 0.12;
+const MAX_METEOR_SPEED = 4.2;
+
+// cores aleatórias da cauda
+const trailColors = [
+    "#ffb52e",
+    "#ff6a18",
+    "#ff3333",
+    "#ffe66b",
+    "#ff69b4",
+    "#a855f7",
+    "#38bdf8",
+    "#ffffff",
+    "#00ffcc",
+    "#ff00ff"
+];
+
+// estrelas do fundo
+const stars = [];
+
+for (let i = 0; i < 150; i++) {
+
+    stars.push({
+        x: Math.random() * WIDTH,
+        y: Math.random() * HEIGHT,
+        size: Math.random() * 2 + 1,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.04 + 0.025
+    });
+
+}
+
+// sol
+const sun = {
+    x: CENTER,
+    y: CENTER,
+    radius: 30,
+    color: "yellow"
+};
+
+// planetas
+const planets = [
+
+    {
+        d: 70,
+        v: 0.008,
+        a: 0,
+        radius: 4,
+        color: "gray",
+        spots: [
+            [-0.3, -0.2, 0.25],
+            [0.3, 0.3, 0.2]
+        ]
+    },
+
+    {
+        d: 110,
+        v: 0.006,
+        a: 1.5,
+        radius: 7,
+        color: "orange",
+        spots: [
+            [-0.4, -0.2, 0.25],
+            [0.3, 0.4, 0.3],
+            [0.1, -0.5, 0.15]
+        ]
+    },
+
+    {
+        d: 160,
+        v: 0.004,
+        a: 3,
+        radius: 10,
+        color: "deepskyblue",
+        spots: [
+            [-0.4, -0.2, 0.25],
+            [0.3, 0.3, 0.3],
+            [-0.1, 0.5, 0.2],
+            [0.5, -0.4, 0.15]
+        ]
+    },
+
+    {
+        d: 210,
+        v: 0.003,
+        a: 4.5,
+        radius: 7,
+        color: "red",
+        spots: [
+            [-0.3, -0.3, 0.3],
+            [0.3, 0.2, 0.25],
+            [-0.1, 0.5, 0.15]
+        ]
+    },
+
+    {
+        d: 300,
+        v: 0.001,
+        a: 0.5,
+        radius: 12,
+        color: "peru",
+        rings: true,
+        spots: [
+            [-0.4, -0.2, 0.2],
+            [0.3, 0.3, 0.25],
+            [-0.1, 0.5, 0.2]
+        ]
+    }
+
+];
+
+// lua
+const moon = {
+    x: 0,
+    y: 0,
+    radius: 3,
+    color: "white"
+};
+
+// listas
+let meteors = [];
+let particles = [];
+
+let animationTime = 0;
+
+// explosões
+function explode(x, y, color, amount = 40) {
+
+    for (let i = 0; i < amount; i++) {
+
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6 + 2;
+
+        particles.push({
+
+            x: x,
+            y: y,
+
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+
+            life: Math.random() * 20 + 15,
+
+            color: color,
+            size: Math.random() * 5 + 2
+
+        });
+
+    }
+
+}
+
+// criar meteoros
+function spawnMeteor() {
+
+    const side = Math.floor(Math.random() * 4);
+
+    let x, y;
+
+    if (side === 0) {
+        x = Math.random() * 900 + 50;
+        y = 10;
+    }
+
+    else if (side === 1) {
+        x = Math.random() * 900 + 50;
+        y = 990;
+    }
+
+    else if (side === 2) {
+        x = 10;
+        y = Math.random() * 900 + 50;
+    }
+
+    else {
+        x = 990;
+        y = Math.random() * 900 + 50;
+    }
+
+    const target = planets[
+        Math.floor(Math.random() * planets.length)
+    ];
+
+    meteors.push({
+
+        x: x,
+        y: y,
+
+        // começam lentos e ficam mais rápidos
+        speed: Math.min(
+            Math.random() * 0.4 + 0.9 + meteorSpeedBonus,
+            MAX_METEOR_SPEED
+        ),
+
+        target: target,
+
+        color: ["orange", "red", "gray"][
+            Math.floor(Math.random() * 3)
+        ],
+
+        rotation: Math.random() * Math.PI * 2,
+
+        rotationSpeed: (Math.random() - 0.5) * 0.04,
+
+        trail: []
+
+    });
+
+}
+
+// atualizar planetas
+function updatePlanets() {
+
+    planets.forEach(p => {
+
+        p.a += p.v;
+
+        p.x = CENTER + p.d * Math.cos(p.a);
+        p.y = CENTER + p.d * Math.sin(p.a);
+
+    });
+
+    // LUA
+    const earth = planets[2];
+
+    const moonAngle = earth.a * 5;
+
+    moon.x = earth.x + 25 * Math.cos(moonAngle);
+    moon.y = earth.y + 25 * Math.sin(moonAngle);
+
+}
+
+// movimentar meteoros
+function updateMeteors() {
+
+    for (let i = meteors.length - 1; i >= 0; i--) {
+
+        const m = meteors[i];
+        const target = m.target;
+
+        const dx = target.x - m.x;
+        const dy = target.y - m.y;
+
+        const distance = Math.hypot(dx, dy);
+
+        if (distance > 0) {
+
+            const dirX = dx / distance;
+            const dirY = dy / distance;
+
+            m.x += dirX * m.speed;
+            m.y += dirY * m.speed;
+
+            // criar pontinhos coloridos
+            m.trail.push({
+
+                x: m.x - dirX * 13 +
+                    (Math.random() - 0.5) * 5,
+
+                y: m.y - dirY * 13 +
+                    (Math.random() - 0.5) * 5,
+
+                size: Math.random() * 2.5 + 1,
+
+                life: Math.random() * 12 + 12,
+
+                // cor aleatória
+                color: trailColors[
+                    Math.floor(Math.random() * trailColors.length)
+                ]
+
+            });
+
+        }
+
+        // girar estrela
+        m.rotation += m.rotationSpeed;
+
+        // atualizar pontinhos da cauda
+        for (let j = m.trail.length - 1; j >= 0; j--) {
+
+            m.trail[j].life--;
+
+            if (m.trail[j].life <= 0) {
+
+                m.trail.splice(j, 1);
+
+            }
+
+        }
+
+        // colisão com o planeta
+        const newDistance = Math.hypot(
+            target.x - m.x,
+            target.y - m.y
+        );
+
+        if (newDistance <= target.radius + 8) {
+
+            explode(
+                target.x,
+                target.y,
+                "orange",
+                65
+            );
+
+            meteors.splice(i, 1);
+
+        }
+
+    }
+
+}
+
+// particulas
+function updateParticles() {
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+
+        const p = particles[i];
+
+        p.x += p.vx;
+        p.y += p.vy;
+
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+
+        p.life--;
+
+        if (p.life <= 0) {
+
+            particles.splice(i, 1);
+
+        }
+
+    }
+
+}
+
+// estrelas fundo
+function drawStars() {
+
+    stars.forEach(s => {
+
+        const brightness =
+            0.25 + (Math.sin(
+                animationTime * s.speed * 60 + s.phase
+            ) + 1) * 0.375;
+
+        ctx.globalAlpha = brightness;
+
+        ctx.fillStyle = "white";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            s.x,
+            s.y,
+            s.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    });
+
+    ctx.globalAlpha = 1;
+
+}
+
+// sol
+function drawSun() {
+
+    ctx.save();
+
+    ctx.shadowBlur = 25;
+    ctx.shadowColor = "yellow";
+
+    ctx.fillStyle = sun.color;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        sun.x,
+        sun.y,
+        sun.radius,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+// texturas dos planetas
+function drawPlanetTexture(p) {
+
+    ctx.save();
+
+    ctx.beginPath();
+
+    ctx.arc(
+        p.x,
+        p.y,
+        p.radius,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.clip();
+
+    // manchas escuras
+    p.spots.forEach(spot => {
+
+        const x = p.x + spot[0] * p.radius;
+        const y = p.y + spot[1] * p.radius;
+
+        const size = spot[2] * p.radius;
+
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    });
+
+    // detalhes de saturno
+    if (p.rings) {
+
+        ctx.fillStyle = "rgba(190,90,30,0.35)";
+
+        ctx.fillRect(
+            p.x - 25,
+            p.y - 8,
+            50,
+            3
+        );
+
+        ctx.fillStyle = "rgba(255,190,70,0.5)";
+
+        ctx.fillRect(
+            p.x - 25,
+            p.y + 5,
+            50,
+            3
+        );
+
+        ctx.fillStyle = "rgba(180,70,35,0.55)";
+
+        ctx.beginPath();
+
+        ctx.ellipse(
+            p.x + 6,
+            p.y + 5,
+            3.5,
+            2,
+            -0.3,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+    ctx.restore();
+
+}
+
+// anéis atrás de saturno
+function drawSaturnBack(p) {
+
+    ctx.save();
+
+    ctx.translate(p.x, p.y);
+    ctx.rotate(-0.3);
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        0, 0,
+        p.radius * 2.0,
+        p.radius * 0.65,
+        0, Math.PI, Math.PI * 2
+    );
+
+    ctx.strokeStyle = "#d69a32";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        0, 0,
+        p.radius * 1.75,
+        p.radius * 0.52,
+        0, Math.PI, Math.PI * 2
+    );
+
+    ctx.strokeStyle = "#f4ce58";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        0, 0,
+        p.radius * 1.5,
+        p.radius * 0.4,
+        0, Math.PI, Math.PI * 2
+    );
+
+    ctx.strokeStyle = "#ffe48a";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+
+}
+
+// planetas
+function drawPlanets() {
+
+    planets.forEach(p => {
+
+        if (p.rings) {
+
+            drawSaturnBack(p);
+
+        }
+
+        ctx.fillStyle = p.color;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            p.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        drawPlanetTexture(p);
+
+        // anéis na frente
+        if (p.rings) {
+
+            ctx.save();
+
+            ctx.translate(p.x, p.y);
+            ctx.rotate(-0.3);
+
+            ctx.beginPath();
+
+            ctx.ellipse(
+                0, 0,
+                p.radius * 2.0,
+                p.radius * 0.65,
+                0, 0, Math.PI
+            );
+
+            ctx.strokeStyle = "#e4ae3e";
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            ctx.beginPath();
+
+            ctx.ellipse(
+                0, 0,
+                p.radius * 1.75,
+                p.radius * 0.52,
+                0, 0, Math.PI
+            );
+
+            ctx.strokeStyle = "#f8d66a";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.beginPath();
+
+            ctx.ellipse(
+                0, 0,
+                p.radius * 1.5,
+                p.radius * 0.4,
+                0, 0, Math.PI
+            );
+
+            ctx.strokeStyle = "#ffe99b";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+
+        }
+
+    });
+
+}
+
+// lua
+function drawMoon() {
+
+    ctx.fillStyle = moon.color;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        moon.x,
+        moon.y,
+        moon.radius,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+}
+
+// estrela 
+function drawMeteorStar(x, y, rotation, color) {
+
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = "#ff9d00";
+
+    // formato simétrico
+    ctx.beginPath();
+
+    ctx.moveTo(0, -14);
+    ctx.lineTo(3, -3);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(3, 3);
+    ctx.lineTo(0, 14);
+    ctx.lineTo(-3, 3);
+    ctx.lineTo(-14, 0);
+    ctx.lineTo(-3, -3);
+
+    ctx.closePath();
+
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    // faceta superior
+    ctx.beginPath();
+
+    ctx.moveTo(0, -14);
+    ctx.lineTo(3, -3);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-3, -3);
+
+    ctx.closePath();
+
+    ctx.fillStyle = "#fff078";
+    ctx.fill();
+
+    // faceta direita
+    ctx.beginPath();
+
+    ctx.moveTo(3, -3);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(3, 3);
+    ctx.lineTo(0, 0);
+
+    ctx.closePath();
+
+    ctx.fillStyle = "#e87520";
+    ctx.fill();
+
+    // faceta inferior
+    ctx.beginPath();
+
+    ctx.moveTo(3, 3);
+    ctx.lineTo(0, 14);
+    ctx.lineTo(-3, 3);
+    ctx.lineTo(0, 0);
+
+    ctx.closePath();
+
+    ctx.fillStyle = "#ffb52e";
+    ctx.fill();
+
+    // faceta esquerda
+    ctx.beginPath();
+
+    ctx.moveTo(-3, 3);
+    ctx.lineTo(-14, 0);
+    ctx.lineTo(-3, -3);
+    ctx.lineTo(0, 0);
+
+    ctx.closePath();
+
+    ctx.fillStyle = "#d94b20";
+    ctx.fill();
+
+    // divisões internas
+    ctx.strokeStyle = "rgba(150,60,10,0.55)";
+    ctx.lineWidth = 0.8;
+
+    ctx.beginPath();
+
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -14);
+
+    ctx.moveTo(0, 0);
+    ctx.lineTo(14, 0);
+
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 14);
+
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-14, 0);
+
+    ctx.stroke();
+
+    ctx.restore();
+
+}
+
+// desenhar meteoros
+function drawMeteors() {
+
+    meteors.forEach(m => {
+
+        // cauda de fogo colorida
+        m.trail.forEach(p => {
+
+            ctx.save();
+
+            ctx.globalAlpha = Math.max(0, p.life / 24);
+
+            ctx.fillStyle = p.color;
+
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = p.color;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                p.x,
+                p.y,
+                p.size,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.restore();
+
+        });
+
+        // estrela
+        drawMeteorStar(
+            m.x,
+            m.y,
+            m.rotation,
+            m.color === "gray" ? "#f5c65b" :
+            m.color === "red" ? "#ff8a24" :
+            "#ffb52e"
+        );
+
+    });
+
+}
+
+// desenhar explosões
+function drawParticles() {
+
+    particles.forEach(p => {
+
+        ctx.globalAlpha = Math.max(0, p.life / 35);
+
+        ctx.fillStyle = p.color;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            p.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    });
+
+    ctx.globalAlpha = 1;
+
+}
+
+// cliques
+function clickHandler(event) {
+
+    const rect = canvas.getBoundingClientRect();
+
+    const x = (event.clientX - rect.left) *
+        WIDTH / rect.width;
+
+    const y = (event.clientY - rect.top) *
+        HEIGHT / rect.height;
+
+    // destruir meteoros
+    for (let i = meteors.length - 1; i >= 0; i--) {
+
+        const m = meteors[i];
+
+        const distance = Math.hypot(
+            x - m.x,
+            y - m.y
+        );
+
+        if (distance < 24) {
+
+            explode(
+                m.x,
+                m.y,
+                "orange",
+                45
+            );
+
+            // aumentar dificuldade
+            meteorSpeedBonus = Math.min(
+                meteorSpeedBonus + SPEED_INCREASE,
+                MAX_METEOR_SPEED - 1.3
+            );
+
+            // acelerar meteoros existentes
+            meteors.forEach(other => {
+
+                other.speed = Math.min(
+                    other.speed + SPEED_INCREASE,
+                    MAX_METEOR_SPEED
+                );
+
+            });
+
+            meteors.splice(i, 1);
+
+            return;
+
+        }
+
+    }
+
+    // explodir planetas
+    for (const p of planets) {
+
+        const distance = Math.hypot(
+            x - p.x,
+            y - p.y
+        );
+
+        if (distance < Math.max(15, p.radius + 8)) {
+
+            explode(
+                p.x,
+                p.y,
+                p.color,
+                45
+            );
+
+            return;
+
+        }
+
+    }
+
+}
+
+// desenhar cena
+function draw() {
+
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+    drawStars();
+    drawSun();
+    drawPlanets();
+    drawMoon();
+    drawMeteors();
+    drawParticles();
+
+}
+
+// loop principal
+function update(timestamp) {
+
+    animationTime = timestamp / 1000;
+
+    updatePlanets();
+    updateMeteors();
+    updateParticles();
+
+    draw();
+
+    requestAnimationFrame(update);
+
+}
+
+// iniciar jogo
+canvas.addEventListener("pointerdown", clickHandler);
+
+setInterval(spawnMeteor, 1200);
+
+requestAnimationFrame(update);
+
+//eu so queria poder te esquecer sookhud
+
+</script>
+
+</body>
+</html>
+
