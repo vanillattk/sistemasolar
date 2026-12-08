@@ -1,33 +1,32 @@
-# 🪐 Sistema Solar Interativo
-
-Simulação astronômica do Sistema Solar desenvolvida com **Python**, **HTML**, **JavaScript** e **CSS**.
+# sistema solar 
 
 ---
 
-## 📅 Evolução do Projeto
+## 📅 cronologia 
 
-* **2025 — Base em Python:** Criação da estrutura inicial e da lógica base da animação e movimentação orbital utilizando Python.
-* **2026 — Versão Web & Offline:** Transformação do projeto para rodar diretamente no navegador (mesmo sem internet) em qualquer dispositivo, ganhando uma nova interface visual interativa.
-
----
-
-## ⚙️ Arquitetura e Tecnologias
-
-O projeto une o poder matemático do Python com a interatividade das tecnologias web:
-
-* **Python:** Responsável pela lógica e pelos cálculos astronômicos/orbitais.
-* **HTML5:** Estrutura da aplicação para execução direta e offline nos navegadores.
-* **JavaScript:** Controle dinâmico da animação e interatividade na tela.
-* **CSS3:** Estilização, layout e acabamento visual da interface.
+* **2025 — base em python:** criação da estrutura inicial e da lógica base da animação e movimentação orbital utilizando python.
+* **2026 — versão web & offline:** transformação do projeto para rodar diretamente no navegador (mesmo sem internet) em qualquer dispositivo, ganhando uma nova interface visual interativa.
 
 ---
 
-## 🚀 Como Executar
+## ⚙️ arquitetura e tecnologias
 
-Não é necessário instalar nenhum programa ou servidor para visualizar a versão web:
+o projeto une o poder matemático do python com a interatividade das tecnologias web:
 
-1. Baixe o arquivo **`.html`** deste repositório (ou clique no botão verde **Code** > **Download ZIP** e extraia os arquivos).
-2. Dê um duplo clique no arquivo **`.html`** para abri-lo diretamente no navegador do seu computador, celular ou tablet (funciona 100% offline).
+* **python:** responsável pela lógica e pelos cálculos astronômicos/orbitais.
+* **html5:** estrutura da aplicação para execução direta e offline nos navegadores.
+* **javascript:** controle dinâmico da animação e interatividade na tela.
+* **css3:** estilização, layout e acabamento visual da interface.
 
-*(Nota: Os scripts originais da primeira versão também estão disponíveis neste repositório para consulta).*
+---
 
+## 🚀 como executar
+
+não é necessário instalar nenhum programa ou servidor para visualizar a versão web:
+
+1. baixe o arquivo **`.html`** deste repositório (ou clique no botão verde **code** > **download zip** e extraia os arquivos).
+2. dê um duplo clique no arquivo **`.html`** para abri-lo diretamente no navegador do seu computador, celular ou tablet (funciona 100% offline).
+
+*(nota: os scripts originais da primeira versão também estão disponíveis neste repositório para consulta).*
+
+by:vanillatkk 
